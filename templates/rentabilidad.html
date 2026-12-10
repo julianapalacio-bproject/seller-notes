@@ -35,6 +35,7 @@
       <p class="payout-amount {{ 'neg' if nxt.total < 0 }}"><b>{{ eur(nxt.total) }}</b>
         {% if nxt.estimada %}<span class="muted">hacia el {{ nxt.estimada.strftime('%d/%m') }}</span>{% endif %}</p>
       <p class="muted small">Lo acumulado desde el {{ nxt.inicio | local('%d/%m') }}. Aún puede cambiar con ventas, devoluciones y cargos nuevos, y Amazon puede retener una parte como reserva.</p>
+      {% if nxt.otros %}<p class="muted small">Otros cargos pendientes en una liquidación aparte: <b>{{ eur(nxt.otros | sum(attribute='total')) }}</b> (desde el {{ nxt.otros[-1].inicio | local('%d/%m') }}). Amazon los descuenta de este pago o de uno siguiente.</p>{% endif %}
       {% else %}<p class="muted">Amazon no tiene ahora ninguna liquidación abierta.</p>{% endif %}
     </div>
     {% if paid %}

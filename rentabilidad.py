@@ -507,11 +507,16 @@ def sync_payouts(progress=print):
 
 
 def payouts(con):
-    """Próximo pago (la liquidación abierta, con la fecha estimada según la duración de la anterior) y los anteriores."""
+    """Próximo pago (la liquidación abierta principal, con la fecha estimada según la duración de la anterior) y los anteriores."""
     ensure_tables(con)
     rows = [dict(zip(("inicio", "fin", "estado", "transferencia", "total", "fecha_pago"), r)) for r in con.execute(
         "SELECT inicio, fin, estado, transferencia, total, fecha_pago FROM pagos WHERE moneda='EUR' ORDER BY inicio DESC")]
-    nxt = next((r for r in rows if r["estado"] == "Open"), None)
+    # A veces Amazon abre a la vez una liquidación pequeña de deudas (almacenamiento, retiradas…) junto a la normal:
+    # el próximo pago es la abierta con más movimiento; las demás se enseñan aparte como otros cargos.
+    opens = sorted((r for r in rows if r["estado"] == "Open"), key=lambda r: abs(r["total"] or 0), reverse=True)
+    nxt = opens[0] if opens else None
+    if nxt:
+        nxt["otros"] = [r for r in opens[1:] if r["total"]]
     done = [r for r in rows if r["estado"] == "Closed"]
     if nxt and nxt["inicio"]:
         start = datetime.fromisoformat(nxt["inicio"].replace("Z", "+00:00"))
