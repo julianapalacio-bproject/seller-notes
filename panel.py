@@ -1084,6 +1084,29 @@ def reiniciar_catalogo(job_id):
     return redirect(url_for("catalogo", job_id=job_id))
 
 
+@app.route("/catalogos/<int:job_id>/borrar", methods=["POST"])
+def borrar_catalogo(job_id):
+    """Borra un análisis que no esté en marcha: sus resultados y el archivo subido."""
+    con = sn.db()
+    con.row_factory = sqlite3.Row
+    job = con.execute("SELECT * FROM catalogos WHERE id=?", (job_id,)).fetchone()
+    if not job:
+        return redirect(url_for("catalogos"))
+    if an.job_alive(job) and job["estado"] in ("en_curso", "pausado", "cancelado"):
+        return redirect(url_for("catalogos", error="Ese análisis sigue en marcha: cancélalo y espera unos segundos antes de borrarlo"))
+    try:
+        path = an.job_file(job)
+        others = con.execute("SELECT opciones FROM catalogos WHERE id<>?", (job_id,)).fetchall()
+        if not any(json.loads(o[0] or "{}").get("ruta") == path.name for o in others):  # nadie más usa ese archivo
+            path.unlink(missing_ok=True)
+    except Exception:
+        pass
+    with con:
+        con.execute("DELETE FROM catalogo_items WHERE catalogo_id=?", (job_id,))
+        con.execute("DELETE FROM catalogos WHERE id=?", (job_id,))
+    return redirect(url_for("catalogos"))
+
+
 @app.route("/catalogos/<int:job_id>/<accion>", methods=["POST"])
 def controlar_catalogo(job_id, accion):
     """Pausar, reanudar o cancelar un análisis en marcha: el proceso lo lee en su siguiente paso (unos segundos)."""

@@ -77,7 +77,8 @@
           {% else %}<span class="pill bad" title="{{ j.mensaje }}"><i class="dot bad"></i> Error</span>{% endif %}
         </td>
         <td class="r">{% if j.estado == 'terminado' %}<a class="btn-ghost small" href="{{ url_for('catalogo_excel', job_id=j.id) }}">Excel ↓</a>{% endif %}
-          <a class="btn-ghost small" href="{{ url_for('catalogo', job_id=j.id) }}">Ver</a></td>
+          <a class="btn-ghost small" href="{{ url_for('catalogo', job_id=j.id) }}">Ver</a>
+          {% if j.estado not in ('en_curso', 'pausado') %}<form class="cat-del" method="post" action="{{ url_for('borrar_catalogo', job_id=j.id) }}" onsubmit="return confirm('¿Borrar este análisis? Se eliminan sus resultados y el archivo subido. No se puede deshacer.')"><button type="submit" class="btn-ghost small">Borrar</button></form>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

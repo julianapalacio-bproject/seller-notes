@@ -1659,3 +1659,4 @@ body:not(#_) .tr-table td.tr-cell.hb4 { background: color-mix(in srgb, var(--bad
 .sh-claim { margin: 10px 0 16px; }
 @media (max-width: 600px) { .tr-table .tr-sp { display: none; } .tr-table .tr-prod { min-width: 120px; max-width: 140px; } }
 .cat-control { margin-top: 14px; }
+.cat-del { display: inline; margin: 0; }

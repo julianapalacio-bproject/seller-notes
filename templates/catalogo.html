@@ -16,6 +16,7 @@
     <form method="post" action="{{ url_for('reiniciar_catalogo', job_id=job.id) }}" onsubmit="return confirm('¿Volver a analizar este catálogo desde el principio? Se reemplazan los resultados actuales.')">
       <button type="submit" class="btn-ghost">Reiniciar análisis</button>
     </form>
+    <form method="post" action="{{ url_for('borrar_catalogo', job_id=job.id) }}" onsubmit="return confirm('¿Borrar este análisis? Se eliminan sus resultados y el archivo subido. No se puede deshacer.')"><button type="submit" class="btn-ghost">Borrar</button></form>
     <a class="btn-ink plain" href="{{ url_for('catalogo_excel', job_id=job.id) }}">Descargar Excel</a>
   </div>{% endif %}
   {% if job.estado == 'terminado' %}
@@ -47,6 +48,7 @@
   <button type="submit" class="btn-ink plain">Reiniciar análisis</button>
   <span class="muted small">Vuelve a empezar con las mismas columnas y opciones.</span>
 </form>
+<div class="cat-restart"><form method="post" action="{{ url_for('borrar_catalogo', job_id=job.id) }}" onsubmit="return confirm('¿Borrar este análisis? Se eliminan sus resultados y el archivo subido. No se puede deshacer.')"><button type="submit" class="btn-ghost">Borrar análisis</button></form></div>
 {% else %}
 
 <form class="g-card cat-filters" method="get" id="filtros">
