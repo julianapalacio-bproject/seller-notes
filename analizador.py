@@ -405,12 +405,26 @@ def ensure_tables(con):
     """)
 
 
+class JobCancelled(Exception):
+    """Se pidió cancelar el análisis desde el panel."""
+
+
 def run_job(job_id, path, header_idx, mapping, iva, envio_unidad):
     """Ejecuta un análisis guardando el progreso en la base de datos (en un proceso aparte, ver start_job)."""
     con = sn.db()
     ensure_tables(con)
 
     def progress(pct, msg):
+        """Guarda el avance y atiende lo pedido desde el panel: pausar (espera aquí) o cancelar (corta el análisis)."""
+        while True:
+            estado = con.execute("SELECT estado FROM catalogos WHERE id=?", (job_id,)).fetchone()[0]
+            if estado == "cancelado":
+                raise JobCancelled()
+            if estado != "pausado":
+                break
+            con.execute("UPDATE catalogos SET progreso=?, mensaje='En pausa' WHERE id=?", (round(pct, 1), job_id))
+            con.commit()
+            time.sleep(2)
         con.execute("UPDATE catalogos SET progreso=?, mensaje=? WHERE id=?", (round(pct, 1), msg, job_id))
         con.commit()
 
@@ -423,6 +437,8 @@ def run_job(job_id, path, header_idx, mapping, iva, envio_unidad):
                         [(job_id, it["fila"], json.dumps(it, ensure_ascii=False)) for it in items])
         con.execute("UPDATE catalogos SET estado='terminado', progreso=100, mensaje='Terminado', n=? WHERE id=?",
                     (len(items), job_id))
+    except JobCancelled:
+        con.execute("UPDATE catalogos SET mensaje='Cancelado' WHERE id=?", (job_id,))
     except Exception as e:
         con.execute("UPDATE catalogos SET estado='error', mensaje=? WHERE id=?", (str(e)[:500], job_id))
     con.commit()

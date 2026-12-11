@@ -1079,9 +1079,27 @@ def reiniciar_catalogo(job_id):
     con = sn.db()
     con.row_factory = sqlite3.Row
     job = con.execute("SELECT * FROM catalogos WHERE id=?", (job_id,)).fetchone()
-    if job and not (job["estado"] == "en_curso" and an.job_alive(job)):
+    if job and not (job["estado"] in ("en_curso", "pausado", "cancelado") and an.job_alive(job)):
         an.start_job(job_id)
     return redirect(url_for("catalogo", job_id=job_id))
+
+
+@app.route("/catalogos/<int:job_id>/<accion>", methods=["POST"])
+def controlar_catalogo(job_id, accion):
+    """Pausar, reanudar o cancelar un análisis en marcha: el proceso lo lee en su siguiente paso (unos segundos)."""
+    con = sn.db()
+    con.row_factory = sqlite3.Row
+    job = con.execute("SELECT * FROM catalogos WHERE id=?", (job_id,)).fetchone()
+    if job and job["estado"] in ("en_curso", "pausado"):
+        if accion == "cancelar":
+            msg = "Cancelando…" if an.job_alive(job) else "Cancelado"
+            con.execute("UPDATE catalogos SET estado='cancelado', mensaje=? WHERE id=?", (msg, job_id))
+        elif accion == "pausar" and job["estado"] == "en_curso":
+            con.execute("UPDATE catalogos SET estado='pausado', mensaje='Pausando…' WHERE id=?", (job_id,))
+        elif accion == "reanudar" and job["estado"] == "pausado":
+            con.execute("UPDATE catalogos SET estado='en_curso', mensaje='Reanudando…' WHERE id=?", (job_id,))
+        con.commit()
+    return redirect(request.referrer or url_for("catalogo", job_id=job_id))
 
 
 def load_job(job_id):
@@ -1767,7 +1785,7 @@ def mark_interrupted_jobs():
     con = sn.db()
     an.ensure_tables(con)
     con.row_factory = sqlite3.Row
-    for job in con.execute("SELECT * FROM catalogos WHERE estado='en_curso'").fetchall():
+    for job in con.execute("SELECT * FROM catalogos WHERE estado IN ('en_curso', 'pausado')").fetchall():
         if not an.job_alive(job):
             con.execute("UPDATE catalogos SET estado='error', mensaje='Interrumpido antes de terminar' WHERE id=?",
                         (job["id"],))

@@ -27,14 +27,22 @@
   {% endif %}
 </section>
 
-{% if job.estado == 'en_curso' %}
-<section class="g-card" id="progress" data-url="{{ url_for('catalogo_estado', job_id=job.id) }}">
-  <h2 class="sec">Analizando…</h2>
+{% if job.estado in ('en_curso', 'pausado') %}
+<section class="g-card" id="progress" data-url="{{ url_for('catalogo_estado', job_id=job.id) }}" data-estado="{{ job.estado }}">
+  <h2 class="sec">{{ 'En pausa' if job.estado == 'pausado' else 'Analizando…' }}</h2>
   <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ job.progreso }}"><span style="width: {{ job.progreso }}%"></span></div>
   <p class="muted" id="progress-msg" aria-live="polite">{{ job.mensaje }}</p>
+  <div class="cat-actions cat-control">
+    {% if job.estado == 'pausado' %}
+    <form method="post" action="{{ url_for('controlar_catalogo', job_id=job.id, accion='reanudar') }}"><button type="submit" class="btn-ink plain">Reanudar</button></form>
+    {% else %}
+    <form method="post" action="{{ url_for('controlar_catalogo', job_id=job.id, accion='pausar') }}"><button type="submit" class="btn-ghost">Pausar</button></form>
+    {% endif %}
+    <form method="post" action="{{ url_for('controlar_catalogo', job_id=job.id, accion='cancelar') }}" onsubmit="return confirm('¿Cancelar este análisis? Se pierde lo analizado hasta ahora; podrás reiniciarlo desde el principio.')"><button type="submit" class="btn-ghost">Cancelar análisis</button></form>
+  </div>
 </section>
-{% elif job.estado == 'error' %}
-<div class="alert" role="alert">El análisis no terminó: {{ job.mensaje }}</div>
+{% elif job.estado in ('error', 'cancelado') %}
+<div class="alert" role="alert">{% if job.estado == 'cancelado' %}Cancelaste este análisis.{% else %}El análisis no terminó: {{ job.mensaje }}{% endif %}</div>
 <form method="post" action="{{ url_for('reiniciar_catalogo', job_id=job.id) }}" class="cat-restart">
   <button type="submit" class="btn-ink plain">Reiniciar análisis</button>
   <span class="muted small">Vuelve a empezar con las mismas columnas y opciones.</span>
@@ -112,7 +120,7 @@
   if (prog) {
     const tick = async () => {
       const j = await (await fetch(prog.dataset.url)).json();
-      if (j.estado !== 'en_curso') return location.reload();
+      if (j.estado !== prog.dataset.estado) return location.reload();
       prog.querySelector('.progress span').style.width = j.progreso + '%';
       prog.querySelector('.progress').setAttribute('aria-valuenow', j.progreso);
       document.getElementById('progress-msg').textContent = j.mensaje;

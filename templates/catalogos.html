@@ -2,8 +2,8 @@
 {% block body_class %}glass apex ap-catalogos{% endblock %}
 {% block content %}
 {% set ok_jobs = jobs | selectattr('estado', 'equalto', 'terminado') | list %}
-{% set running = jobs | selectattr('estado', 'equalto', 'en_curso') | list %}
-{% set failed = jobs | selectattr('estado', 'equalto', 'error') | list %}
+{% set running = jobs | selectattr('estado', 'in', ['en_curso', 'pausado']) | list %}
+{% set failed = jobs | selectattr('estado', 'in', ['error', 'cancelado']) | list %}
 {% set productos = ok_jobs | map(attribute='n') | reject('none') | sum %}
 <section class="g-card g-head">
   <div>
@@ -23,7 +23,7 @@
     <ul class="g-checks">
       <li><b>{{ ok_jobs | length }}</b> terminado{{ 's' if ok_jobs | length != 1 }}</li>
       <li><b>{{ running | length }}</b> en curso</li>
-      <li><b>{{ failed | length }}</b> con error</li>
+      <li><b>{{ failed | length }}</b> con error o cancelados</li>
     </ul>
     <div class="g-foot"><span>Último</span><b>{{ jobs[0].ts | local if jobs else '—' }}</b></div>
   </section>
@@ -52,7 +52,7 @@
       <a href="?tab=todos" class="on" aria-current="true" data-tab="todos">Todos ({{ jobs | length }})</a>
       <a href="?tab=terminado" data-tab="terminado">Terminados ({{ ok_jobs | length }})</a>
       <a href="?tab=en_curso" data-tab="en_curso">En curso ({{ running | length }})</a>
-      <a href="?tab=error" data-tab="error">Con error ({{ failed | length }})</a>
+      <a href="?tab=error" data-tab="error">Con error o cancelados ({{ failed | length }})</a>
     </div>
     <input type="search" id="filtro" placeholder="Filtrar por proveedor o archivo…" aria-label="Filtrar análisis">
     {% endif %}
@@ -63,7 +63,7 @@
     <thead><tr><th>Proveedor / archivo</th><th>Fecha</th><th class="r">Productos</th><th>Estado</th><th class="r"></th></tr></thead>
     <tbody>
     {% for j in jobs %}
-      <tr data-tags="{{ j.estado }}">
+      <tr data-tags="{{ {'pausado': 'en_curso', 'cancelado': 'error'}.get(j.estado, j.estado) }}">
         <td><a href="{{ url_for('catalogo', job_id=j.id) }}"><strong>{{ j.proveedor or j.archivo }}</strong></a>
           <div class="muted small mono">{{ j.archivo }}</div></td>
         <td class="mono">{{ j.ts | local }}</td>
@@ -72,6 +72,8 @@
           {% if j.estado == 'terminado' %}<span class="pill ok"><i class="dot me"></i> Terminado</span>
           {% elif j.estado == 'en_curso' %}<span class="pill warn">En curso · {{ j.progreso | int }} %</span>
             <span class="g-track"><span style="width: {{ j.progreso | int }}%"></span></span>
+          {% elif j.estado == 'pausado' %}<span class="pill">En pausa · {{ j.progreso | int }} %</span>
+          {% elif j.estado == 'cancelado' %}<span class="pill">Cancelado</span>
           {% else %}<span class="pill bad" title="{{ j.mensaje }}"><i class="dot bad"></i> Error</span>{% endif %}
         </td>
         <td class="r">{% if j.estado == 'terminado' %}<a class="btn-ghost small" href="{{ url_for('catalogo_excel', job_id=j.id) }}">Excel ↓</a>{% endif %}
